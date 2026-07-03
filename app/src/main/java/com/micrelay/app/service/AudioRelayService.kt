@@ -8,7 +8,6 @@ import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Binder
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.micrelay.app.MainActivity
@@ -75,6 +74,10 @@ class AudioRelayService : Service() {
         updateNotification("Streaming")
     }
 
+    fun refreshDevices() {
+        routeMonitor.refreshDevices()
+    }
+
     fun stopRelay() {
         engine.stop()
         if (audioManager.isBluetoothScoOn) {
@@ -85,32 +88,20 @@ class AudioRelayService : Service() {
     }
 
     /**
-     * Selects the output route before starting playback. SCO is used for the
-     * classic phone-call audio path (lower latency, lower quality). A2DP /
-     * default routing is left to the system, which will pick the connected
-     * Bluetooth speaker automatically once AudioTrack starts playing with a
-     * VOICE_COMMUNICATION/MEDIA usage attribute.
+     * Selects the output route before starting playback. SCO is the classic
+     * phone-call audio path and must be explicitly requested. For everything
+     * else, the AudioTrack now uses MEDIA/MUSIC attributes (see
+     * AudioRelayEngine), so Android automatically routes it to the connected
+     * A2DP Bluetooth speaker the same way it would route YouTube or Spotify -
+     * no special routing call needed.
      */
     private fun applyPreferredRoute(route: OutputRoute?) {
-        when (route) {
-            OutputRoute.BLUETOOTH_SCO -> {
-                audioManager.startBluetoothSco()
-                audioManager.isBluetoothScoOn = true
-            }
-            else -> {
-                if (audioManager.isBluetoothScoOn) {
-                    audioManager.stopBluetoothSco()
-                    audioManager.isBluetoothScoOn = false
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val a2dp = routeMonitor.availableDevices.value
-                        .firstOrNull { it.route == OutputRoute.BLUETOOTH_A2DP }
-                        ?.deviceInfo
-                    if (a2dp != null) {
-                        audioManager.setCommunicationDevice(a2dp)
-                    }
-                }
-            }
+        if (route == OutputRoute.BLUETOOTH_SCO) {
+            audioManager.startBluetoothSco()
+            audioManager.isBluetoothScoOn = true
+        } else if (audioManager.isBluetoothScoOn) {
+            audioManager.stopBluetoothSco()
+            audioManager.isBluetoothScoOn = false
         }
     }
 

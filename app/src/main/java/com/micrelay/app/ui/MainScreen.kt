@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.micrelay.app.ui
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,12 +15,12 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ExperimentalMaterial3Api
 import com.micrelay.app.audio.AudioSettings
 import com.micrelay.app.audio.BufferProfile
 import com.micrelay.app.audio.RelayState
@@ -75,8 +77,8 @@ fun MainScreen(viewModel: MicRelayViewModel, hasMicPermission: Boolean, onReques
 
             if (devices.none { it.route == OutputRoute.BLUETOOTH_A2DP || it.route == OutputRoute.BLUETOOTH_SCO }) {
                 AssistChip(
-                    onClick = {},
-                    label = { Text("No Bluetooth speaker connected — pair one in system settings first") }
+                    onClick = { viewModel.refreshDevices() },
+                    label = { Text("No Bluetooth speaker found — tap to re-scan") }
                 )
             }
 

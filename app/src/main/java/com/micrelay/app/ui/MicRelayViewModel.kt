@@ -72,6 +72,10 @@ class MicRelayViewModel(app: Application) : AndroidViewModel(app) {
         _selectedRoute.value = route
     }
 
+    fun refreshDevices() {
+        service?.refreshDevices()
+    }
+
     fun updateSettings(newSettings: AudioSettings) {
         _settings.value = newSettings
     }

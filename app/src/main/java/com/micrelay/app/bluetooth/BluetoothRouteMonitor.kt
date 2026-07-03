@@ -6,6 +6,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
+import android.util.Log
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -55,7 +58,17 @@ class BluetoothRouteMonitor(
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
-        context.registerReceiver(receiver, filter)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Android 13+ requires an explicit exported flag for context-registered
+                // receivers, or registerReceiver throws a SecurityException at runtime.
+                ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, filter)
+            }
+        } catch (e: Exception) {
+            Log.e("BluetoothRouteMonitor", "Failed to register Bluetooth/audio state receiver", e)
+        }
         refreshDevices()
     }
 
@@ -64,22 +77,28 @@ class BluetoothRouteMonitor(
     }
 
     fun refreshDevices() {
-        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        val devices = outputs.mapNotNull { info ->
-            val route = when (info.type) {
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> OutputRoute.BLUETOOTH_SCO
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> OutputRoute.BLUETOOTH_A2DP
-                AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> OutputRoute.WIRED
-                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputRoute.PHONE_SPEAKER
-                else -> return@mapNotNull null
+        try {
+            val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            Log.d("BluetoothRouteMonitor", "getDevices returned ${outputs.size} outputs: ${outputs.map { it.type }}")
+            val devices = outputs.mapNotNull { info ->
+                val route = when (info.type) {
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> OutputRoute.BLUETOOTH_SCO
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> OutputRoute.BLUETOOTH_A2DP
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> OutputRoute.WIRED
+                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputRoute.PHONE_SPEAKER
+                    else -> return@mapNotNull null
+                }
+                OutputDevice(
+                    name = info.productName?.toString()?.ifBlank { route.name } ?: route.name,
+                    route = route,
+                    deviceInfo = info
+                )
             }
-            OutputDevice(
-                name = info.productName?.toString()?.ifBlank { route.name } ?: route.name,
-                route = route,
-                deviceInfo = info
-            )
+            _availableDevices.value = devices
+        } catch (e: SecurityException) {
+            // Missing BLUETOOTH_CONNECT (API 31+) - the device list will stay empty until granted.
+            Log.e("BluetoothRouteMonitor", "Missing permission to query audio devices", e)
         }
-        _availableDevices.value = devices
     }
 
     fun hasBluetoothOutput(): Boolean =

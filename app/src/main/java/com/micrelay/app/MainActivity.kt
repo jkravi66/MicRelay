@@ -35,6 +35,12 @@ class MainActivity : ComponentActivity() {
             this, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
 
+        // Request every permission the app needs up front, not just RECORD_AUDIO.
+        // Bluetooth device queries silently return an empty list on API 31+ if
+        // BLUETOOTH_CONNECT was never granted, which otherwise looks like "no
+        // speaker found" even when one is connected.
+        requestPermissions()
+
         setContent {
             MicRelayTheme {
                 MainScreen(

@@ -43,12 +43,43 @@ audio to whatever output device Android already reports as connected. Once paire
 open MicRelay, grant the microphone permission, select the speaker from the on-screen
 device list, and tap the mic button to start.
 
+## Managing versions between builds
+Every build is stamped with a version, set in `app/build.gradle.kts`:
+```kotlin
+versionCode = 2       // must strictly increase for adb/Play Store to accept it as an update
+versionName = "1.1.0" // human-readable label shown in Android Settings > Apps
+```
+Before each new build you plan to install over the previous one:
+1. Bump `versionCode` by at least 1 (e.g. 2 → 3).
+2. Update `versionName` to whatever scheme you like — `major.minor.patch` is a sane default
+   (bump patch for small fixes, minor for new features, major for breaking changes).
+3. Rebuild: `./gradlew assembleDebug`.
+
+The output APK is automatically named with the version baked in, e.g.:
+```
+app/build/outputs/apk/debug/MicRelay-v1.1.0(2)-debug.apk
+```
+so you can keep old APKs around without overwriting or confusing them.
+
+Installing with `adb install -r <path-to-apk>` updates the app in place (keeps its data).
+If you forget to bump `versionCode`, adb will refuse with `INSTALL_FAILED_VERSION_DOWNGRADE`.
+
+It's also worth tagging each release in git so the APK version and the source code line up:
+```bash
+git add -A
+git commit -m "v1.1.0: fix Bluetooth A2DP audio routing"
+git tag v1.1.0
+git push origin main --tags
+```
+
 ## Latency notes: SCO vs A2DP
-- **Bluetooth SCO** (the classic phone-call audio path) gives the lowest latency,
-  typically ~100–150ms, but at lower audio quality (narrowband/wideband voice codec).
-  This is the default the app uses.
-- **A2DP** (the music streaming path) sounds much better but has higher latency —
-  often 150–300ms or more, since it's designed for media playback, not live loopback.
+- **A2DP** (the same path YouTube/Spotify use) is the app's **default** route, since most
+  Bluetooth speakers only support A2DP, not phone-call audio. Quality is good but latency
+  is typically 150–300ms or more, since A2DP is designed for media playback, not live loopback.
+- **Bluetooth SCO** (the classic phone-call audio path) gives lower latency, typically
+  ~100–150ms, but only works with devices that support HFP/hands-free calling — most plain
+  speakers don't, so this option will produce no sound on them. It's really only useful if
+  your "speaker" is actually a Bluetooth headset or car kit that supports calls.
 - The app lets you pick either route from the device list. If speech sounds delayed
   or you notice an echo, try switching routes or lowering the buffer profile in
   Audio settings (Low latency vs Balanced vs Stable) — Stable trades latency for

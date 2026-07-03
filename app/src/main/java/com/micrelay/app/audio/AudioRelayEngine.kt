@@ -9,6 +9,7 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,7 +67,7 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
 
         try {
             val record = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                MediaRecorder.AudioSource.MIC,
                 settings.sampleRateHz,
                 settings.channelInConfig,
                 AudioFormat.ENCODING_PCM_16BIT,
@@ -82,8 +83,8 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
                 .setAudioFormat(
@@ -108,17 +109,30 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
             audioTrack = track
 
             record.startRecording()
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                record.release()
+                track.release()
+                _state.value = RelayState.Error("Microphone did not start recording (recordingState=${record.recordingState})")
+                return
+            }
             track.play()
             _state.value = RelayState.Listening
 
             relayJob = scope.launch {
                 val buffer = ShortArray(recordBufSize / 2)
+                var loopCount = 0
                 try {
                     while (true) {
                         val read = record.read(buffer, 0, buffer.size)
                         if (read > 0) {
                             track.write(buffer, 0, read)
                             _levelRms.value = computeRms(buffer, read)
+                            loopCount++
+                            if (loopCount % 100 == 0) {
+                                Log.d("AudioRelayEngine", "read=$read level=${_levelRms.value}")
+                            }
+                        } else if (read < 0) {
+                            Log.e("AudioRelayEngine", "AudioRecord.read() returned error code $read")
                         }
                     }
                 } catch (t: Throwable) {
