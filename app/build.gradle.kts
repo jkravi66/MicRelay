@@ -17,11 +17,11 @@ android {
         // ONLY this number to decide "is this an update?" - if it's not
         // higher than what's installed, `adb install -r` / Play Store both
         // reject it with INSTALL_FAILED_VERSION_DOWNGRADE.
-        versionCode = 3
+        versionCode = 4
         // versionName: the human-readable label shown in Settings > Apps.
         // Bump this to match versionCode however you like (semantic
         // versioning is a reasonable default: major.minor.patch).
-        versionName = "1.1.1"
+        versionName = "1.2.0"
     }
 
     buildTypes {

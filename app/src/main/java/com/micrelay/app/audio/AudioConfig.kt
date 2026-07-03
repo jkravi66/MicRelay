@@ -22,6 +22,7 @@ data class AudioSettings(
     val stereo: Boolean = false,
     val echoCancellation: Boolean = true,
     val noiseSuppression: Boolean = true,
+    val noiseGateEnabled: Boolean = true,
     val bufferProfile: BufferProfile = BufferProfile.BALANCED
 ) {
     val channelInConfig: Int

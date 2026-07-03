@@ -72,6 +72,25 @@ git tag v1.1.0
 git push origin main --tags
 ```
 
+## Reducing noise, hiss, and feedback
+Because the mic and speaker are both live at the same time, some echo/howl is
+**acoustic feedback** — the same effect a PA system has if the mic points at
+the speaker — and no app setting fully eliminates it. What helps, roughly in
+order of impact:
+1. **Physical distance and volume** matter most: move the phone's mic further
+   from the speaker, turn the speaker volume down, and avoid pointing the
+   phone's mic directly at the speaker.
+2. **Noise gate** (Audio settings, on by default): mutes the outgoing audio
+   when the input level is below a quiet-room threshold, so background hiss
+   and low-level feedback aren't continuously re-amplified while nobody's
+   talking.
+3. **Echo cancellation / Noise suppression / Auto gain control** toggles use
+   Android's built-in `AcousticEchoCanceler`, `NoiseSuppressor`, and
+   `AutomaticGainControl` audio effects where the phone's hardware supports
+   them — availability and effectiveness vary a lot by device.
+4. If it's still howling, try switching the output route between the SCO and
+   A2DP entries for your speaker (Audio settings), or lower the buffer profile.
+
 ## Latency notes: SCO vs A2DP
 - **A2DP** (the same path YouTube/Spotify use) is the app's **default** route, since most
   Bluetooth speakers only support A2DP, not phone-call audio. Quality is good but latency

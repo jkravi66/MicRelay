@@ -183,6 +183,7 @@ private fun SettingsSheet(settings: AudioSettings, onDismiss: () -> Unit, onAppl
     var stereo by remember { mutableStateOf(settings.stereo) }
     var echo by remember { mutableStateOf(settings.echoCancellation) }
     var noise by remember { mutableStateOf(settings.noiseSuppression) }
+    var noiseGate by remember { mutableStateOf(settings.noiseGateEnabled) }
     var profile by remember { mutableStateOf(settings.bufferProfile) }
     var sampleRate by remember { mutableStateOf(settings.sampleRateHz) }
 
@@ -194,6 +195,7 @@ private fun SettingsSheet(settings: AudioSettings, onDismiss: () -> Unit, onAppl
                 SettingSwitch("Stereo (mono recommended for lowest latency)", stereo) { stereo = it }
                 SettingSwitch("Echo cancellation", echo) { echo = it }
                 SettingSwitch("Noise suppression", noise) { noise = it }
+                SettingSwitch("Noise gate (mute background hiss when quiet)", noiseGate) { noiseGate = it }
 
                 Text("Buffer profile", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -226,6 +228,7 @@ private fun SettingsSheet(settings: AudioSettings, onDismiss: () -> Unit, onAppl
                         stereo = stereo,
                         echoCancellation = echo,
                         noiseSuppression = noise,
+                        noiseGateEnabled = noiseGate,
                         bufferProfile = profile
                     )
                 )

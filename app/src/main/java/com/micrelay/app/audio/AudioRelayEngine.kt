@@ -8,6 +8,7 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -42,6 +44,7 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
     private var audioTrack: AudioTrack? = null
     private var echoCanceler: AcousticEchoCanceler? = null
     private var noiseSuppressor: NoiseSuppressor? = null
+    private var agc: AutomaticGainControl? = null
 
     private val _state = MutableStateFlow<RelayState>(RelayState.Idle)
     val state: StateFlow<RelayState> = _state
@@ -104,6 +107,9 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
             if (settings.noiseSuppression && NoiseSuppressor.isAvailable()) {
                 noiseSuppressor = NoiseSuppressor.create(record.audioSessionId)?.apply { enabled = true }
             }
+            if (settings.noiseSuppression && AutomaticGainControl.isAvailable()) {
+                agc = AutomaticGainControl.create(record.audioSessionId)?.apply { enabled = true }
+            }
 
             audioRecord = record
             audioTrack = track
@@ -121,15 +127,31 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
             relayJob = scope.launch {
                 val buffer = ShortArray(recordBufSize / 2)
                 var loopCount = 0
+                // Below this normalized RMS level (~2% of full scale) we treat the
+                // input as background noise / room hiss rather than speech, and
+                // send silence instead of forwarding it. This is the main lever
+                // for cutting the "constant noise" you hear when nobody's talking,
+                // and it also breaks the feedback loop during silence instead of
+                // letting low-level noise circulate and build up.
+                val noiseGateThreshold = 0.02f
+
                 try {
-                    while (true) {
+                    while (isActive) {
                         val read = record.read(buffer, 0, buffer.size)
                         if (read > 0) {
-                            track.write(buffer, 0, read)
-                            _levelRms.value = computeRms(buffer, read)
+                            val level = computeRms(buffer, read)
+                            _levelRms.value = level
+
+                            if (settings.noiseGateEnabled && level < noiseGateThreshold) {
+                                // Gate closed: write silence instead of the noisy buffer.
+                                track.write(ShortArray(read), 0, read)
+                            } else {
+                                track.write(buffer, 0, read)
+                            }
+
                             loopCount++
                             if (loopCount % 100 == 0) {
-                                Log.d("AudioRelayEngine", "read=$read level=${_levelRms.value}")
+                                Log.d("AudioRelayEngine", "read=$read level=$level")
                             }
                         } else if (read < 0) {
                             Log.e("AudioRelayEngine", "AudioRecord.read() returned error code $read")
@@ -165,6 +187,7 @@ class AudioRelayEngine(private val audioManager: AudioManager) {
 
             echoCanceler?.release(); echoCanceler = null
             noiseSuppressor?.release(); noiseSuppressor = null
+            agc?.release(); agc = null
 
             _levelRms.value = 0f
             _state.value = RelayState.Idle
