@@ -1,12 +1,32 @@
-*.iml
+# Gradle build output (matches build/ at any depth, e.g. app/build, not just root)
+**/build/
 .gradle/
-/local.properties
-/.idea/
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+
+# Local machine-specific config - never commit, contains local SDK paths / keys
 local.properties
+
+# Android Studio / IntelliJ project files
+*.iml
+.idea/
+
+# Native build intermediates
+.externalNativeBuild/
+.cxx/
+
+# Log/capture files
+captures/
+*.hprof
+
+# Generated APK/AAB output (also covered by **/build/, kept explicit for safety)
 *.apk
 *.aab
+*.ap_
+*.dex
+
+# Signing keys - NEVER commit a real keystore
+*.jks
+*.keystore
+
+# OS-generated files
+.DS_Store
+Thumbs.db
